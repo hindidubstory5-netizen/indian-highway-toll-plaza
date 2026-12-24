@@ -1,0 +1,64 @@
+INDIAN HIGHWAY TOLL PLAZA 3D GAME
+COMPLETE PROJECT HANDOVER
+DATE: 24-12-2026
+
+PROJECT:
+indian_highway_toll_plaza__3d_environment
+
+COMPLETED:
+- Toll plaza GLB model added.
+- Toll model scaling and rotation adjusted.
+- Ground and grass environment created and enlarged.
+- Character GLB added to the project.
+- Third-person player controller integrated.
+- Mobile joystick and jump button integrated.
+- three-player-controller installed.
+- three-mesh-bvh installed.
+- Ground collision and character spawn adjustments attempted.
+- npm run build completed successfully.
+
+PROJECT MODELS:
+- public/models/indian_highway_toll_plaza__3d_environment.glb
+- public/models/toll_character_ual.glb
+
+CURRENT STATUS:
+- Character and mobile controls appeared in browser.
+- Character was falling below the ground.
+- Ground position and spawn height were adjusted.
+- Game later experienced freeze/crash/white screen.
+- Runtime stability is NOT confirmed.
+
+CRASH INVESTIGATION:
+- Toll model has 554 meshes.
+- Total geometry is approximately 495209 triangles.
+- Some individual meshes contain 34560-36480 triangles.
+- Entire Toll and ground were being used in one static collider.
+- Large collision BVH construction may be causing memory pressure.
+- Actual solid collision meshes have not yet been selected.
+
+BACKUPS:
+- src/main.js.backup
+- src/main.js.pre_controller
+- src/main.js.before_ground_fix
+
+INSPECTION:
+- tmp/toll-inspect.mjs
+- tmp/toll-hierarchy.mjs
+
+PENDING WORK:
+1. Inspect Toll mesh hierarchy.
+2. Identify solid structures for collision.
+3. Keep open spaces passable.
+4. Optimize collision BVH memory usage.
+5. Fix character ground detection and spawn height.
+6. Investigate freeze, white screen and crash.
+7. Optimize mobile rendering and memory.
+8. Test long-duration gameplay.
+9. Confirm stable final build.
+
+IMPORTANT:
+- Do not assume the crash is permanently fixed.
+- Do not remove Toll model details without inspection.
+- Preserve existing project backups.
+- Keep the Vite server running; do not restart it unnecessarily.
+- Continue from the existing project rather than rebuilding from zero.

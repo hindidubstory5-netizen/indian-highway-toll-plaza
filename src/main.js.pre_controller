@@ -1,0 +1,169 @@
+import './style.css'
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+
+document.querySelector('#app').innerHTML = `
+  <header>
+    <div class="heading">INDIAN HIGHWAY TOLL PLAZA</div>
+    <div class="subheading">3D ENVIRONMENT VIEWER</div>
+  </header>
+  <div id="viewer">
+    <div id="loading">Loading Toll Plaza Model...</div>
+    <div id="error"></div>
+  </div>
+  <footer>
+    <span>Rotate: Touch</span>
+    <span>Zoom: Pinch</span>
+    <button id="reset">RESET VIEW</button>
+  </footer>
+`
+
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(0x171b22)
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100000)
+camera.position.set(15, 12, 18)
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance'
+})
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+renderer.outputColorSpace = THREE.SRGBColorSpace
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.15
+document.querySelector('#viewer').appendChild(renderer.domElement)
+
+const controls = new OrbitControls(camera, renderer.domElement)
+controls.enableDamping = true
+controls.dampingFactor = 0.06
+
+// Camera ko ground/road ke neeche jaane se rokna
+controls.enablePan = false
+controls.minPolarAngle = 0.08
+controls.maxPolarAngle = Math.PI / 2 - 0.06
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x596b43, 2))
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.5)
+sun.position.set(20, 40, 25)
+scene.add(sun)
+
+const loader = new GLTFLoader()
+let initialCamera = null
+let initialTarget = null
+
+loader.load(
+  '/models/indian_highway_toll_plaza__3d_environment.glb',
+  (gltf) => {
+    const model = gltf.scene
+    scene.add(model)
+
+    const box = new THREE.Box3().setFromObject(model)
+    const center = box.getCenter(new THREE.Vector3())
+    const size = box.getSize(new THREE.Vector3())
+    const maxDim = Math.max(size.x, size.y, size.z)
+
+    // Model ko centre mein rakhna
+    model.position.sub(center)
+    model.scale.setScalar(1.8)
+    model.rotation.y = Math.PI / 2
+
+    // Procedural grass texture
+    const canvas = document.createElement('canvas')
+    canvas.width = 256
+    canvas.height = 256
+    const ctx = canvas.getContext('2d')
+
+    ctx.fillStyle = '#477b37'
+    ctx.fillRect(0, 0, 256, 256)
+
+    for (let i = 0; i < 2200; i++) {
+      const x = Math.random() * 256
+      const y = Math.random() * 256
+      const shade = Math.random() > 0.5 ? '#639447' : '#315f2d'
+      ctx.fillStyle = shade
+      ctx.fillRect(x, y, 1 + Math.random() * 2, 2 + Math.random() * 3)
+    }
+
+    const grassTexture = new THREE.CanvasTexture(canvas)
+    grassTexture.wrapS = THREE.RepeatWrapping
+    grassTexture.wrapT = THREE.RepeatWrapping
+    grassTexture.repeat.set(12, 12)
+    grassTexture.colorSpace = THREE.SRGBColorSpace
+    grassTexture.anisotropy = renderer.capabilities.getMaxAnisotropy()
+
+    // Toll plaza ke aas-paas bada grass ground map
+    const groundWidth = Math.max(size.x, size.z) * 3.5
+    const groundLength = groundWidth * 4
+    const groundY = -size.y / 2 - Math.max(maxDim * 0.002, 0.03)
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(groundLength, groundWidth),
+      new THREE.MeshStandardMaterial({
+        map: grassTexture,
+        color: 0xffffff,
+        roughness: 1
+      })
+    )
+
+    ground.rotation.x = -Math.PI / 2
+    ground.position.y = groundY
+    ground.receiveShadow = true
+    scene.add(ground)
+
+    // Camera framing
+    const distance = maxDim * 1.35
+    camera.position.set(distance, distance * 0.75, distance)
+    camera.near = Math.max(maxDim / 10000, 0.01)
+    camera.far = maxDim * 100
+    camera.updateProjectionMatrix()
+
+    controls.target.set(0, 0, 0)
+    controls.minDistance = maxDim * 0.18
+    controls.maxDistance = maxDim * 8
+    controls.update()
+
+    initialCamera = camera.position.clone()
+    initialTarget = controls.target.clone()
+
+    document.querySelector('#loading').style.display = 'none'
+  },
+  (event) => {
+    if (event.total) {
+      document.querySelector('#loading').textContent =
+        `Loading Toll Plaza Model... ${Math.round(event.loaded / event.total * 100)}%`
+    }
+  },
+  (error) => {
+    document.querySelector('#loading').style.display = 'none'
+    document.querySelector('#error').textContent =
+      'Model load failed. Check browser console.'
+    console.error(error)
+  }
+)
+
+function resize() {
+  const viewer = document.querySelector('#viewer')
+  camera.aspect = viewer.clientWidth / viewer.clientHeight
+  camera.updateProjectionMatrix()
+  renderer.setSize(viewer.clientWidth, viewer.clientHeight)
+}
+
+window.addEventListener('resize', resize)
+resize()
+
+document.querySelector('#reset').addEventListener('click', () => {
+  if (!initialCamera) return
+  camera.position.copy(initialCamera)
+  controls.target.copy(initialTarget)
+  controls.update()
+})
+
+function animate() {
+  requestAnimationFrame(animate)
+  controls.update()
+  renderer.render(scene, camera)
+}
+animate()

@@ -1,0 +1,1721 @@
+===== DATE =====
+Thu Dec 24 11:50:35 IST 2026
+===== PROJECT FILES =====
+./.gitignore
+./dist/assets/GenerateMeshBVHWorker-81fY-I5I.js
+./dist/assets/draco_decoder-C32yEggz.wasm
+./dist/assets/draco_decoder-Z1_iN-Ht.wasm
+./dist/assets/draco_decoder-fzg4nYZr.js
+./dist/assets/draco_wasm_wrapper-DxJM36Ib.js
+./dist/assets/draco_wasm_wrapper-fZCQGLGb.js
+./dist/assets/generateMeshBVH.bundled.worker-Beyi8EA3.js
+./dist/assets/generateMeshBVH.worker-D8gJm3IX.js
+./dist/assets/index-CD5JpGIT.js
+./dist/assets/index-DVTrN6lx.css
+./dist/favicon.svg
+./dist/icons.svg
+./dist/index.html
+./dist/models/indian_highway_toll_plaza__3d_environment.glb
+./dist/models/toll_character_ual.glb
+./index.html
+./package-lock.json
+./package.json
+./public/favicon.svg
+./public/icons.svg
+./public/models/indian_highway_toll_plaza__3d_environment.glb
+./public/models/toll_character_ual.glb
+./src/assets/hero.png
+./src/assets/javascript.svg
+./src/assets/vite.svg
+./src/counter.js
+./src/main.js
+./src/main.js.backup
+./src/main.js.before_ground_fix
+./src/main.js.pre_controller
+./src/style.css
+./tmp/toll-hierarchy.mjs
+./tmp/toll-inspect.mjs
+./tmp/toll_full_inspection/report.txt
+===== PACKAGE INFO =====
+{
+  "name": "indian_highway_toll_plaza__3d_environment",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^8.4.5"
+  },
+  "dependencies": {
+    "three": "^0.188.0",
+    "three-mesh-bvh": "^0.10.1",
+    "three-player-controller": "^0.6.3"
+  }
+}
+===== MAIN JS =====
+import './style.css'
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { playerController } from 'three-player-controller'
+
+document.querySelector('#app').innerHTML = `
+  <header>
+    <div class="heading">INDIAN HIGHWAY TOLL PLAZA</div>
+    <div class="subheading">3D ENVIRONMENT</div>
+  </header>
+  <div id="viewer">
+    <div id="loading">Loading Toll Plaza...</div>
+    <div id="error"></div>
+  </div>
+  <footer>
+    <span>Joystick: Move</span>
+    <span>Right Side: Camera</span>
+    <button id="reset">RESET PLAYER</button>
+  </footer>
+`
+
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(0x171b22)
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100000)
+camera.position.set(15, 12, 18)
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance'
+})
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+renderer.outputColorSpace = THREE.SRGBColorSpace
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.15
+document.querySelector('#viewer').appendChild(renderer.domElement)
+
+const controls = new OrbitControls(camera, renderer.domElement)
+controls.enableDamping = true
+controls.dampingFactor = 0.06
+controls.enablePan = false
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x596b43, 2))
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.5)
+sun.position.set(20, 40, 25)
+scene.add(sun)
+
+const loader = new GLTFLoader()
+let player = null
+let playerReady = false
+let spawnPosition = null
+
+function showError(error) {
+  console.error(error)
+  document.querySelector('#loading').style.display = 'none'
+  document.querySelector('#error').textContent =
+    'Loading failed. Check browser console.'
+}
+
+loader.load(
+  '/models/indian_highway_toll_plaza__3d_environment.glb',
+  async (gltf) => {
+    try {
+      const model = gltf.scene
+      scene.add(model)
+
+      const originalBox = new THREE.Box3().setFromObject(model)
+      const center = originalBox.getCenter(new THREE.Vector3())
+      const size = originalBox.getSize(new THREE.Vector3())
+      const maxDim = Math.max(size.x, size.y, size.z)
+
+      model.position.sub(center)
+      model.scale.setScalar(1.8)
+      model.rotation.y = Math.PI / 2
+      model.updateMatrixWorld(true)
+
+      // Grass texture
+      const canvas = document.createElement('canvas')
+      canvas.width = 256
+      canvas.height = 256
+      const ctx = canvas.getContext('2d')
+
+      ctx.fillStyle = '#477b37'
+      ctx.fillRect(0, 0, 256, 256)
+
+      for (let i = 0; i < 2200; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? '#639447' : '#315f2d'
+        ctx.fillRect(
+          Math.random() * 256,
+          Math.random() * 256,
+          1 + Math.random() * 2,
+          2 + Math.random() * 3
+        )
+      }
+
+      const grassTexture = new THREE.CanvasTexture(canvas)
+      grassTexture.wrapS = THREE.RepeatWrapping
+      grassTexture.wrapT = THREE.RepeatWrapping
+      grassTexture.repeat.set(12, 12)
+      grassTexture.colorSpace = THREE.SRGBColorSpace
+
+      const groundWidth = Math.max(size.x, size.z) * 3.5
+      const groundLength = groundWidth * 4
+      const groundY = -size.y * 0.9 - Math.max(maxDim * 0.002, 0.03)
+
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(groundLength, groundWidth),
+        new THREE.MeshStandardMaterial({
+          map: grassTexture,
+          roughness: 1
+        })
+      )
+
+      ground.rotation.x = -Math.PI / 2
+      ground.position.y = groundY
+      scene.add(ground)
+
+      model.updateMatrixWorld(true)
+      ground.updateMatrixWorld(true)
+
+      const modelBounds = new THREE.Box3().setFromObject(model)
+
+      // Road approach side par character spawn
+      spawnPosition = new THREE.Vector3(
+        modelBounds.min.x - 3,
+        groundY + 1.5,
+        0
+      )
+
+      document.querySelector('#loading').textContent =
+        'Loading Character...'
+
+      const characterGltf = await loader.loadAsync(
+        '/models/toll_character_ual.glb'
+      )
+
+      player = new playerController()
+
+      await player.init({
+        scene,
+        camera,
+        controls,
+
+        playerModelConfig: {
+          model: characterGltf.scene,
+          animations: characterGltf.animations,
+          scale: 0.01,
+          idleAnim: 'Idle_Loop',
+          walkAnim: 'Walk_Loop',
+          runAnim: 'Sprint_Loop',
+          jumpAnim: [
+            'Jump_Start',
+            'Jump_Loop',
+            'Jump_Land'
+          ],
+          gravity: -980,
+          jumpHeight: 450,
+          speed: 220,
+          runSpeed: 450
+        },
+
+        initPos: spawnPosition,
+
+        // Actual Toll meshes + grass ground collision
+        colliders: [
+          {
+            motion: 'static',
+            shape: {
+              kind: 'mesh',
+              source: [model, ground]
+            },
+            useWorker: true
+          }
+        ],
+
+        minCamDistance: 250,
+        maxCamDistance: 900,
+        camLookAtHeightRatio: 0.75,
+        enableZoom: true,
+        enableSpringCamera: true,
+        followPlayerDirection: true,
+
+        isFirstPerson: false,
+        isShowMobileControls: true,
+
+        mobileControls: {
+          joystick: true,
+          jump: {
+            size: 66,
+            right: 26,
+            bottom: 26
+          },
+          fly: false,
+          view: false,
+          vehicle: false
+        }
+      })
+
+      // Character capsule ko actual ground height par rakho
+      spawnPosition.y = groundY + player.getCapsuleGroundHeight()
+      player.reset(spawnPosition.clone())
+
+      document.querySelector('#loading').textContent =
+        'Building Toll Collision...'
+
+      // Wait until actual mesh BVH collision is ready
+      const start = performance.now()
+
+      while (
+        !player.isStaticColliderUsable() &&
+        performance.now() - start < 45000
+      ) {
+        await new Promise(resolve => setTimeout(resolve, 100))
+      }
+
+      if (!player.isStaticColliderUsable()) {
+        throw new Error('Toll collision BVH did not become ready.')
+      }
+
+      playerReady = true
+      document.querySelector('#loading').style.display = 'none'
+
+      console.log('Character ready')
+      console.log('Toll mesh collision ready')
+    } catch (error) {
+      showError(error)
+    }
+  },
+  (event) => {
+    if (event.total) {
+      document.querySelector('#loading').textContent =
+        `Loading Toll Plaza... ${Math.round(event.loaded / event.total * 100)}%`
+    }
+  },
+  showError
+)
+
+function resize() {
+  const viewer = document.querySelector('#viewer')
+  camera.aspect = viewer.clientWidth / viewer.clientHeight
+  camera.updateProjectionMatrix()
+  renderer.setSize(viewer.clientWidth, viewer.clientHeight)
+}
+
+window.addEventListener('resize', resize)
+resize()
+
+document.querySelector('#reset').addEventListener('click', () => {
+  if (playerReady && spawnPosition) {
+    player.reset(spawnPosition.clone())
+  }
+})
+
+function animate() {
+  requestAnimationFrame(animate)
+
+  if (player) {
+    player.update()
+  } else {
+    controls.update()
+  }
+
+  renderer.render(scene, camera)
+}
+
+animate()
+===== CSS =====
+* {
+  box-sizing: border-box;
+}
+
+html, body, #app {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #10141b;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+}
+
+header {
+  padding: 14px 12px;
+  text-align: center;
+  background: #171e29;
+  border-bottom: 1px solid #394453;
+}
+
+.heading {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.subheading {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #aab8c9;
+  letter-spacing: 2px;
+}
+
+#viewer {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+}
+
+#viewer canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+#loading, #error {
+  position: absolute;
+  z-index: 2;
+  top: 45%;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  padding: 12px;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+#error {
+  color: #ff8b8b;
+}
+
+footer {
+  min-height: 58px;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  background: #171e29;
+  border-top: 1px solid #394453;
+  font-size: 11px;
+  color: #c5d0df;
+}
+
+button {
+  border: 0;
+  border-radius: 7px;
+  background: #2778d8;
+  color: white;
+  padding: 10px 13px;
+  font-weight: bold;
+}
+===== ORIGINAL BACKUP =====
+import './style.css'
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+
+document.querySelector('#app').innerHTML = `
+  <header>
+    <div class="heading">INDIAN HIGHWAY TOLL PLAZA</div>
+    <div class="subheading">3D ENVIRONMENT VIEWER</div>
+  </header>
+  <div id="viewer">
+    <div id="loading">Loading Toll Plaza Model...</div>
+    <div id="error"></div>
+  </div>
+  <footer>
+    <span>Rotate: Touch</span>
+    <span>Zoom: Pinch</span>
+    <button id="reset">RESET VIEW</button>
+  </footer>
+`
+
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(0x171b22)
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100000)
+camera.position.set(15, 12, 18)
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance'
+})
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+renderer.outputColorSpace = THREE.SRGBColorSpace
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.15
+document.querySelector('#viewer').appendChild(renderer.domElement)
+
+const controls = new OrbitControls(camera, renderer.domElement)
+controls.enableDamping = true
+controls.dampingFactor = 0.06
+
+// Camera ko ground/road ke neeche jaane se rokna
+controls.enablePan = false
+controls.minPolarAngle = 0.08
+controls.maxPolarAngle = Math.PI / 2 - 0.06
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x596b43, 2))
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.5)
+sun.position.set(20, 40, 25)
+scene.add(sun)
+
+const loader = new GLTFLoader()
+let initialCamera = null
+let initialTarget = null
+
+loader.load(
+  '/models/indian_highway_toll_plaza__3d_environment.glb',
+  (gltf) => {
+    const model = gltf.scene
+    scene.add(model)
+
+    const box = new THREE.Box3().setFromObject(model)
+    const center = box.getCenter(new THREE.Vector3())
+    const size = box.getSize(new THREE.Vector3())
+    const maxDim = Math.max(size.x, size.y, size.z)
+
+    // Model ko centre mein rakhna
+    model.position.sub(center)
+    model.scale.setScalar(1.8)
+    model.rotation.y = Math.PI / 2
+
+    // Procedural grass texture
+    const canvas = document.createElement('canvas')
+    canvas.width = 256
+    canvas.height = 256
+    const ctx = canvas.getContext('2d')
+
+    ctx.fillStyle = '#477b37'
+    ctx.fillRect(0, 0, 256, 256)
+
+    for (let i = 0; i < 2200; i++) {
+      const x = Math.random() * 256
+      const y = Math.random() * 256
+      const shade = Math.random() > 0.5 ? '#639447' : '#315f2d'
+      ctx.fillStyle = shade
+      ctx.fillRect(x, y, 1 + Math.random() * 2, 2 + Math.random() * 3)
+    }
+
+    const grassTexture = new THREE.CanvasTexture(canvas)
+    grassTexture.wrapS = THREE.RepeatWrapping
+    grassTexture.wrapT = THREE.RepeatWrapping
+    grassTexture.repeat.set(12, 12)
+    grassTexture.colorSpace = THREE.SRGBColorSpace
+    grassTexture.anisotropy = renderer.capabilities.getMaxAnisotropy()
+
+    // Toll plaza ke aas-paas bada grass ground map
+    const groundWidth = Math.max(size.x, size.z) * 3.5
+    const groundLength = groundWidth * 4
+    const groundY = -size.y / 2 - Math.max(maxDim * 0.002, 0.03)
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(groundLength, groundWidth),
+      new THREE.MeshStandardMaterial({
+        map: grassTexture,
+        color: 0xffffff,
+        roughness: 1
+      })
+    )
+
+    ground.rotation.x = -Math.PI / 2
+    ground.position.y = groundY
+    ground.receiveShadow = true
+    scene.add(ground)
+
+    // Camera framing
+    const distance = maxDim * 1.35
+    camera.position.set(distance, distance * 0.75, distance)
+    camera.near = Math.max(maxDim / 10000, 0.01)
+    camera.far = maxDim * 100
+    camera.updateProjectionMatrix()
+
+    controls.target.set(0, 0, 0)
+    controls.minDistance = maxDim * 0.18
+    controls.maxDistance = maxDim * 8
+    controls.update()
+
+    initialCamera = camera.position.clone()
+    initialTarget = controls.target.clone()
+
+    document.querySelector('#loading').style.display = 'none'
+  },
+  (event) => {
+    if (event.total) {
+      document.querySelector('#loading').textContent =
+        `Loading Toll Plaza Model... ${Math.round(event.loaded / event.total * 100)}%`
+    }
+  },
+  (error) => {
+    document.querySelector('#loading').style.display = 'none'
+    document.querySelector('#error').textContent =
+      'Model load failed. Check browser console.'
+    console.error(error)
+  }
+)
+
+function resize() {
+  const viewer = document.querySelector('#viewer')
+  camera.aspect = viewer.clientWidth / viewer.clientHeight
+  camera.updateProjectionMatrix()
+  renderer.setSize(viewer.clientWidth, viewer.clientHeight)
+}
+
+window.addEventListener('resize', resize)
+resize()
+
+document.querySelector('#reset').addEventListener('click', () => {
+  if (!initialCamera) return
+  camera.position.copy(initialCamera)
+  controls.target.copy(initialTarget)
+  controls.update()
+})
+
+function animate() {
+  requestAnimationFrame(animate)
+  controls.update()
+  renderer.render(scene, camera)
+}
+animate()
+===== CONTROLLER BACKUP =====
+import './style.css'
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+
+document.querySelector('#app').innerHTML = `
+  <header>
+    <div class="heading">INDIAN HIGHWAY TOLL PLAZA</div>
+    <div class="subheading">3D ENVIRONMENT VIEWER</div>
+  </header>
+  <div id="viewer">
+    <div id="loading">Loading Toll Plaza Model...</div>
+    <div id="error"></div>
+  </div>
+  <footer>
+    <span>Rotate: Touch</span>
+    <span>Zoom: Pinch</span>
+    <button id="reset">RESET VIEW</button>
+  </footer>
+`
+
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(0x171b22)
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100000)
+camera.position.set(15, 12, 18)
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance'
+})
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+renderer.outputColorSpace = THREE.SRGBColorSpace
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.15
+document.querySelector('#viewer').appendChild(renderer.domElement)
+
+const controls = new OrbitControls(camera, renderer.domElement)
+controls.enableDamping = true
+controls.dampingFactor = 0.06
+
+// Camera ko ground/road ke neeche jaane se rokna
+controls.enablePan = false
+controls.minPolarAngle = 0.08
+controls.maxPolarAngle = Math.PI / 2 - 0.06
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x596b43, 2))
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.5)
+sun.position.set(20, 40, 25)
+scene.add(sun)
+
+const loader = new GLTFLoader()
+let initialCamera = null
+let initialTarget = null
+
+loader.load(
+  '/models/indian_highway_toll_plaza__3d_environment.glb',
+  (gltf) => {
+    const model = gltf.scene
+    scene.add(model)
+
+    const box = new THREE.Box3().setFromObject(model)
+    const center = box.getCenter(new THREE.Vector3())
+    const size = box.getSize(new THREE.Vector3())
+    const maxDim = Math.max(size.x, size.y, size.z)
+
+    // Model ko centre mein rakhna
+    model.position.sub(center)
+    model.scale.setScalar(1.8)
+    model.rotation.y = Math.PI / 2
+
+    // Procedural grass texture
+    const canvas = document.createElement('canvas')
+    canvas.width = 256
+    canvas.height = 256
+    const ctx = canvas.getContext('2d')
+
+    ctx.fillStyle = '#477b37'
+    ctx.fillRect(0, 0, 256, 256)
+
+    for (let i = 0; i < 2200; i++) {
+      const x = Math.random() * 256
+      const y = Math.random() * 256
+      const shade = Math.random() > 0.5 ? '#639447' : '#315f2d'
+      ctx.fillStyle = shade
+      ctx.fillRect(x, y, 1 + Math.random() * 2, 2 + Math.random() * 3)
+    }
+
+    const grassTexture = new THREE.CanvasTexture(canvas)
+    grassTexture.wrapS = THREE.RepeatWrapping
+    grassTexture.wrapT = THREE.RepeatWrapping
+    grassTexture.repeat.set(12, 12)
+    grassTexture.colorSpace = THREE.SRGBColorSpace
+    grassTexture.anisotropy = renderer.capabilities.getMaxAnisotropy()
+
+    // Toll plaza ke aas-paas bada grass ground map
+    const groundWidth = Math.max(size.x, size.z) * 3.5
+    const groundLength = groundWidth * 4
+    const groundY = -size.y / 2 - Math.max(maxDim * 0.002, 0.03)
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(groundLength, groundWidth),
+      new THREE.MeshStandardMaterial({
+        map: grassTexture,
+        color: 0xffffff,
+        roughness: 1
+      })
+    )
+
+    ground.rotation.x = -Math.PI / 2
+    ground.position.y = groundY
+    ground.receiveShadow = true
+    scene.add(ground)
+
+    // Camera framing
+    const distance = maxDim * 1.35
+    camera.position.set(distance, distance * 0.75, distance)
+    camera.near = Math.max(maxDim / 10000, 0.01)
+    camera.far = maxDim * 100
+    camera.updateProjectionMatrix()
+
+    controls.target.set(0, 0, 0)
+    controls.minDistance = maxDim * 0.18
+    controls.maxDistance = maxDim * 8
+    controls.update()
+
+    initialCamera = camera.position.clone()
+    initialTarget = controls.target.clone()
+
+    document.querySelector('#loading').style.display = 'none'
+  },
+  (event) => {
+    if (event.total) {
+      document.querySelector('#loading').textContent =
+        `Loading Toll Plaza Model... ${Math.round(event.loaded / event.total * 100)}%`
+    }
+  },
+  (error) => {
+    document.querySelector('#loading').style.display = 'none'
+    document.querySelector('#error').textContent =
+      'Model load failed. Check browser console.'
+    console.error(error)
+  }
+)
+
+function resize() {
+  const viewer = document.querySelector('#viewer')
+  camera.aspect = viewer.clientWidth / viewer.clientHeight
+  camera.updateProjectionMatrix()
+  renderer.setSize(viewer.clientWidth, viewer.clientHeight)
+}
+
+window.addEventListener('resize', resize)
+resize()
+
+document.querySelector('#reset').addEventListener('click', () => {
+  if (!initialCamera) return
+  camera.position.copy(initialCamera)
+  controls.target.copy(initialTarget)
+  controls.update()
+})
+
+function animate() {
+  requestAnimationFrame(animate)
+  controls.update()
+  renderer.render(scene, camera)
+}
+animate()
+===== GROUND FIX BACKUP =====
+import './style.css'
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { playerController } from 'three-player-controller'
+
+document.querySelector('#app').innerHTML = `
+  <header>
+    <div class="heading">INDIAN HIGHWAY TOLL PLAZA</div>
+    <div class="subheading">3D ENVIRONMENT</div>
+  </header>
+  <div id="viewer">
+    <div id="loading">Loading Toll Plaza...</div>
+    <div id="error"></div>
+  </div>
+  <footer>
+    <span>Joystick: Move</span>
+    <span>Right Side: Camera</span>
+    <button id="reset">RESET PLAYER</button>
+  </footer>
+`
+
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(0x171b22)
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100000)
+camera.position.set(15, 12, 18)
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance'
+})
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+renderer.outputColorSpace = THREE.SRGBColorSpace
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.15
+document.querySelector('#viewer').appendChild(renderer.domElement)
+
+const controls = new OrbitControls(camera, renderer.domElement)
+controls.enableDamping = true
+controls.dampingFactor = 0.06
+controls.enablePan = false
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x596b43, 2))
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.5)
+sun.position.set(20, 40, 25)
+scene.add(sun)
+
+const loader = new GLTFLoader()
+let player = null
+let playerReady = false
+let spawnPosition = null
+
+function showError(error) {
+  console.error(error)
+  document.querySelector('#loading').style.display = 'none'
+  document.querySelector('#error').textContent =
+    'Loading failed. Check browser console.'
+}
+
+loader.load(
+  '/models/indian_highway_toll_plaza__3d_environment.glb',
+  async (gltf) => {
+    try {
+      const model = gltf.scene
+      scene.add(model)
+
+      const originalBox = new THREE.Box3().setFromObject(model)
+      const center = originalBox.getCenter(new THREE.Vector3())
+      const size = originalBox.getSize(new THREE.Vector3())
+      const maxDim = Math.max(size.x, size.y, size.z)
+
+      model.position.sub(center)
+      model.scale.setScalar(1.8)
+      model.rotation.y = Math.PI / 2
+      model.updateMatrixWorld(true)
+
+      // Grass texture
+      const canvas = document.createElement('canvas')
+      canvas.width = 256
+      canvas.height = 256
+      const ctx = canvas.getContext('2d')
+
+      ctx.fillStyle = '#477b37'
+      ctx.fillRect(0, 0, 256, 256)
+
+      for (let i = 0; i < 2200; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? '#639447' : '#315f2d'
+        ctx.fillRect(
+          Math.random() * 256,
+          Math.random() * 256,
+          1 + Math.random() * 2,
+          2 + Math.random() * 3
+        )
+      }
+
+      const grassTexture = new THREE.CanvasTexture(canvas)
+      grassTexture.wrapS = THREE.RepeatWrapping
+      grassTexture.wrapT = THREE.RepeatWrapping
+      grassTexture.repeat.set(12, 12)
+      grassTexture.colorSpace = THREE.SRGBColorSpace
+
+      const groundWidth = Math.max(size.x, size.z) * 3.5
+      const groundLength = groundWidth * 4
+      const groundY = -size.y / 2 - Math.max(maxDim * 0.002, 0.03)
+
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(groundLength, groundWidth),
+        new THREE.MeshStandardMaterial({
+          map: grassTexture,
+          roughness: 1
+        })
+      )
+
+      ground.rotation.x = -Math.PI / 2
+      ground.position.y = groundY
+      scene.add(ground)
+
+      model.updateMatrixWorld(true)
+      ground.updateMatrixWorld(true)
+
+      const modelBounds = new THREE.Box3().setFromObject(model)
+
+      // Road approach side par character spawn
+      spawnPosition = new THREE.Vector3(
+        modelBounds.min.x - 3,
+        groundY + 1.5,
+        0
+      )
+
+      document.querySelector('#loading').textContent =
+        'Loading Character...'
+
+      const characterGltf = await loader.loadAsync(
+        '/models/toll_character_ual.glb'
+      )
+
+      player = new playerController()
+
+      await player.init({
+        scene,
+        camera,
+        controls,
+
+        playerModelConfig: {
+          model: characterGltf.scene,
+          animations: characterGltf.animations,
+          scale: 0.01,
+          idleAnim: 'Idle_Loop',
+          walkAnim: 'Walk_Loop',
+          runAnim: 'Sprint_Loop',
+          jumpAnim: [
+            'Jump_Start',
+            'Jump_Loop',
+            'Jump_Land'
+          ],
+          gravity: -980,
+          jumpHeight: 450,
+          speed: 220,
+          runSpeed: 450
+        },
+
+        initPos: spawnPosition,
+
+        // Actual Toll meshes + grass ground collision
+        colliders: [
+          {
+            motion: 'static',
+            shape: {
+              kind: 'mesh',
+              source: [model, ground]
+            },
+            useWorker: true
+          }
+        ],
+
+        minCamDistance: 250,
+        maxCamDistance: 900,
+        camLookAtHeightRatio: 0.75,
+        enableZoom: true,
+        enableSpringCamera: true,
+        followPlayerDirection: true,
+
+        isFirstPerson: false,
+        isShowMobileControls: true,
+
+        mobileControls: {
+          joystick: true,
+          jump: {
+            size: 66,
+            right: 26,
+            bottom: 26
+          },
+          fly: false,
+          view: false,
+          vehicle: false
+        }
+      })
+
+      document.querySelector('#loading').textContent =
+        'Building Toll Collision...'
+
+      // Wait until actual mesh BVH collision is ready
+      const start = performance.now()
+
+      while (
+        !player.isStaticColliderUsable() &&
+        performance.now() - start < 45000
+      ) {
+        await new Promise(resolve => setTimeout(resolve, 100))
+      }
+
+      if (!player.isStaticColliderUsable()) {
+        throw new Error('Toll collision BVH did not become ready.')
+      }
+
+      playerReady = true
+      document.querySelector('#loading').style.display = 'none'
+
+      console.log('Character ready')
+      console.log('Toll mesh collision ready')
+    } catch (error) {
+      showError(error)
+    }
+  },
+  (event) => {
+    if (event.total) {
+      document.querySelector('#loading').textContent =
+        `Loading Toll Plaza... ${Math.round(event.loaded / event.total * 100)}%`
+    }
+  },
+  showError
+)
+
+function resize() {
+  const viewer = document.querySelector('#viewer')
+  camera.aspect = viewer.clientWidth / viewer.clientHeight
+  camera.updateProjectionMatrix()
+  renderer.setSize(viewer.clientWidth, viewer.clientHeight)
+}
+
+window.addEventListener('resize', resize)
+resize()
+
+document.querySelector('#reset').addEventListener('click', () => {
+  if (playerReady && spawnPosition) {
+    player.reset(spawnPosition.clone())
+  }
+})
+
+function animate() {
+  requestAnimationFrame(animate)
+
+  if (player) {
+    player.update()
+  } else {
+    controls.update()
+  }
+
+  renderer.render(scene, camera)
+}
+
+animate()
+===== TOLL HIERARCHY =====
+===== MESHES WITH HIERARCHY =====
+1620 tris | mesh 0 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_Truss_01_0 > Object_4
+1620 tris | mesh 1 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_Truss_02_1 > Object_6
+1620 tris | mesh 2 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_Truss_03_2 > Object_8
+1620 tris | mesh 3 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_Truss_04_3 > Object_10
+1620 tris | mesh 4 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_Truss_05_4 > Object_12
+1620 tris | mesh 5 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_Truss_06_5 > Object_14
+1620 tris | mesh 6 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_Truss_07_6 > Object_16
+508 tris | mesh 7 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_10 > Object_18
+188 tris | mesh 8 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_10 > SM_PillarBasePlate_7 > Object_20
+188 tris | mesh 9 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_10 > SM_PillarCap_8 > Object_22
+92 tris | mesh 10 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_10 > SM_PillarPedastal_9 > Object_24
+96 tris | mesh 11 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_10 > SM_PillarPedastal_9 > Object_25
+508 tris | mesh 12 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_02_14 > Object_27
+188 tris | mesh 13 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_02_14 > SM_PillarBasePlate_02_11 > Object_29
+188 tris | mesh 14 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_02_14 > SM_PillarCap_02_12 > Object_31
+92 tris | mesh 15 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_02_14 > SM_PillarPedastal_02_13 > Object_33
+96 tris | mesh 16 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_02_14 > SM_PillarPedastal_02_13 > Object_34
+508 tris | mesh 17 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_03_18 > Object_36
+188 tris | mesh 18 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_03_18 > SM_PillarBasePlate_03_15 > Object_38
+188 tris | mesh 19 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_03_18 > SM_PillarCap_03_16 > Object_40
+92 tris | mesh 20 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_03_18 > SM_PillarPedastal_03_17 > Object_42
+96 tris | mesh 21 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_03_18 > SM_PillarPedastal_03_17 > Object_43
+508 tris | mesh 22 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_04_22 > Object_45
+188 tris | mesh 23 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_04_22 > SM_PillarBasePlate_04_19 > Object_47
+188 tris | mesh 24 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_04_22 > SM_PillarCap_04_20 > Object_49
+92 tris | mesh 25 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_04_22 > SM_PillarPedastal_04_21 > Object_51
+96 tris | mesh 26 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_04_22 > SM_PillarPedastal_04_21 > Object_52
+508 tris | mesh 27 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_05_26 > Object_54
+188 tris | mesh 28 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_05_26 > SM_PillarBasePlate_05_23 > Object_56
+188 tris | mesh 29 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_05_26 > SM_PillarCap_05_24 > Object_58
+92 tris | mesh 30 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_05_26 > SM_PillarPedastal_05_25 > Object_60
+96 tris | mesh 31 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_05_26 > SM_PillarPedastal_05_25 > Object_61
+508 tris | mesh 32 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_06_30 > Object_63
+188 tris | mesh 33 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_06_30 > SM_PillarBasePlate_06_27 > Object_65
+188 tris | mesh 34 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_06_30 > SM_PillarCap_06_28 > Object_67
+92 tris | mesh 35 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_06_30 > SM_PillarPedastal_06_29 > Object_69
+96 tris | mesh 36 | Sketchfab_model > root > GLTF_SceneRootNode > SM_PillarColumn_06_30 > SM_PillarPedastal_06_29 > Object_70
+756 tris | mesh 37 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_Beam_Top_31 > Object_72
+756 tris | mesh 38 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_Beam_Bottom_32 > Object_74
+216 tris | mesh 39 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_01_33 > Object_76
+216 tris | mesh 40 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_02_34 > Object_78
+216 tris | mesh 41 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_03_35 > Object_80
+216 tris | mesh 42 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_04_36 > Object_82
+216 tris | mesh 43 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_05_37 > Object_84
+216 tris | mesh 44 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_06_38 > Object_86
+216 tris | mesh 45 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_07_39 > Object_88
+216 tris | mesh 46 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_08_40 > Object_90
+216 tris | mesh 47 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_09_41 > Object_92
+216 tris | mesh 48 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_10_42 > Object_94
+216 tris | mesh 49 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_11_43 > Object_96
+216 tris | mesh 50 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_12_44 > Object_98
+216 tris | mesh 51 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_13_45 > Object_100
+216 tris | mesh 52 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_14_46 > Object_102
+216 tris | mesh 53 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_15_47 > Object_104
+216 tris | mesh 54 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_16_48 > Object_106
+216 tris | mesh 55 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_17_49 > Object_108
+216 tris | mesh 56 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_18_50 > Object_110
+216 tris | mesh 57 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_19_51 > Object_112
+216 tris | mesh 58 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_20_52 > Object_114
+216 tris | mesh 59 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_21_53 > Object_116
+216 tris | mesh 60 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_22_54 > Object_118
+216 tris | mesh 61 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_23_55 > Object_120
+216 tris | mesh 62 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_24_56 > Object_122
+216 tris | mesh 63 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_25_57 > Object_124
+216 tris | mesh 64 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_26_58 > Object_126
+216 tris | mesh 65 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_27_59 > Object_128
+216 tris | mesh 66 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_28_60 > Object_130
+216 tris | mesh 67 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_29_61 > Object_132
+216 tris | mesh 68 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_30_62 > Object_134
+216 tris | mesh 69 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_31_63 > Object_136
+216 tris | mesh 70 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_32_64 > Object_138
+216 tris | mesh 71 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_33_65 > Object_140
+216 tris | mesh 72 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_34_66 > Object_142
+216 tris | mesh 73 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_35_67 > Object_144
+216 tris | mesh 74 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_TopBrace_36_68 > Object_146
+108 tris | mesh 75 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_Roof_69 > Object_148
+38 tris | mesh 76 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Wall_70 > Object_150
+6 tris | mesh 77 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Wall_70 > Object_151
+108 tris | mesh 78 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Roof_71 > Object_153
+39 tris | mesh 79 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Glass_72 > Object_155
+14 tris | mesh 80 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Glass_72 > Object_156
+188 tris | mesh 81 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Door_75 > Object_158
+124 tris | mesh 82 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Door_75 > SM_Door_Hinge_Bottom_73 > Object_160
+124 tris | mesh 83 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Door_75 > SM_Door_Hinge_Top_74 > Object_162
+376 tris | mesh 84 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Chair_76 > Object_164
+1768 tris | mesh 85 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Chair_76 > Object_165
+2032 tris | mesh 86 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Chair_76 > Object_166
+728 tris | mesh 87 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Monitor_78 > Object_168
+28 tris | mesh 88 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Monitor_78 > Object_169
+960 tris | mesh 89 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Monitor_78 > SM_Monitor_Wire_77 > Object_171
+442 tris | mesh 90 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer_81 > Object_173
+28 tris | mesh 91 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer_81 > Object_174
+108 tris | mesh 92 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer_81 > SM_Printer_Paper_79 > Object_176
+960 tris | mesh 93 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer_81 > SM_Printer_Wire_80 > Object_178
+388 tris | mesh 94 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CPU_83 > Object_180
+508 tris | mesh 95 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CPU_83 > SM_CPU_PowerButton_82 > Object_182
+944 tris | mesh 96 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk_86 > Object_184
+1800 tris | mesh 97 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk_86 > Object_185
+110 tris | mesh 98 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk_86 > SM_Desk_Drawer_85 > Object_187
+188 tris | mesh 99 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk_86 > SM_Desk_Drawer_85 > SM_Drawer_Handle_84 > Object_189
+334 tris | mesh 100 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner_89 > Object_191
+30 tris | mesh 101 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner_89 > Object_192
+484 tris | mesh 102 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner_89 > SM_FASTagScanner_Handle_88 > Object_194
+188 tris | mesh 103 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner_89 > SM_FASTagScanner_Handle_88 > SM_FASTagScanner_Button_87 > Object_196
+2942 tris | mesh 104 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Keyboard_91 > Object_198
+960 tris | mesh 105 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Keyboard_91 > SM_Keyboard_Wire_90 > Object_200
+640 tris | mesh 106 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Mouse_93 > Object_202
+124 tris | mesh 107 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Mouse_93 > Object_203
+960 tris | mesh 108 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Mouse_93 > SM_Mouse_Wire_92 > Object_205
+124 tris | mesh 109 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Dustbin_94 > Object_207
+1512 tris | mesh 110 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_HorzBars_95 > Object_209
+1080 tris | mesh 111 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_VertBars_96 > Object_211
+38 tris | mesh 112 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Wall.003_97 > Object_213
+6 tris | mesh 113 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Wall.003_97 > Object_214
+108 tris | mesh 114 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Roof.003_98 > Object_216
+39 tris | mesh 115 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Glass.003_99 > Object_218
+14 tris | mesh 116 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Glass.003_99 > Object_219
+188 tris | mesh 117 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Door.003_102 > Object_221
+124 tris | mesh 118 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Door.003_102 > SM_Door_Hinge_Bottom.003_100 > Object_223
+124 tris | mesh 119 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Door.003_102 > SM_Door_Hinge_Top.003_101 > Object_225
+376 tris | mesh 120 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Chair.003_103 > Object_227
+1768 tris | mesh 121 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Chair.003_103 > Object_228
+2032 tris | mesh 122 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Chair.003_103 > Object_229
+728 tris | mesh 123 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Monitor.003_105 > Object_231
+28 tris | mesh 124 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Monitor.003_105 > Object_232
+960 tris | mesh 125 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Monitor.003_105 > SM_Monitor_Wire.003_104 > Object_234
+442 tris | mesh 126 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer.003_108 > Object_236
+28 tris | mesh 127 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer.003_108 > Object_237
+108 tris | mesh 128 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer.003_108 > SM_Printer_Paper.003_106 > Object_239
+960 tris | mesh 129 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer.003_108 > SM_Printer_Wire.003_107 > Object_241
+388 tris | mesh 130 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CPU.003_110 > Object_243
+508 tris | mesh 131 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CPU.003_110 > SM_CPU_PowerButton.003_109 > Object_245
+944 tris | mesh 132 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk.003_113 > Object_247
+1800 tris | mesh 133 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk.003_113 > Object_248
+110 tris | mesh 134 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk.003_113 > SM_Desk_Drawer.003_112 > Object_250
+188 tris | mesh 135 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk.003_113 > SM_Desk_Drawer.003_112 > SM_Drawer_Handle.003_111 > Object_252
+334 tris | mesh 136 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner.003_116 > Object_254
+30 tris | mesh 137 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner.003_116 > Object_255
+484 tris | mesh 138 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner.003_116 > SM_FASTagScanner_Handle.003_115 > Object_257
+188 tris | mesh 139 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner.003_116 > SM_FASTagScanner_Handle.003_115 > SM_FASTagScanner_Button.003_114 > Object_259
+2942 tris | mesh 140 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Keyboard.003_118 > Object_261
+960 tris | mesh 141 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Keyboard.003_118 > SM_Keyboard_Wire.003_117 > Object_263
+640 tris | mesh 142 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Mouse.003_120 > Object_265
+124 tris | mesh 143 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Mouse.003_120 > Object_266
+960 tris | mesh 144 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Mouse.003_120 > SM_Mouse_Wire.003_119 > Object_268
+124 tris | mesh 145 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Dustbin.003_121 > Object_270
+1512 tris | mesh 146 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_HorzBars.003_122 > Object_272
+1080 tris | mesh 147 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_VertBars.003_123 > Object_274
+38 tris | mesh 148 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Wall.004_124 > Object_276
+6 tris | mesh 149 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Wall.004_124 > Object_277
+108 tris | mesh 150 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Roof.004_125 > Object_279
+39 tris | mesh 151 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Glass.004_126 > Object_281
+14 tris | mesh 152 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Glass.004_126 > Object_282
+188 tris | mesh 153 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Door.004_129 > Object_284
+124 tris | mesh 154 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Door.004_129 > SM_Door_Hinge_Bottom.004_127 > Object_286
+124 tris | mesh 155 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Door.004_129 > SM_Door_Hinge_Top.004_128 > Object_288
+376 tris | mesh 156 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Chair.004_130 > Object_290
+1768 tris | mesh 157 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Chair.004_130 > Object_291
+2032 tris | mesh 158 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Chair.004_130 > Object_292
+728 tris | mesh 159 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Monitor.004_132 > Object_294
+28 tris | mesh 160 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Monitor.004_132 > Object_295
+960 tris | mesh 161 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Monitor.004_132 > SM_Monitor_Wire.004_131 > Object_297
+442 tris | mesh 162 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer.004_135 > Object_299
+28 tris | mesh 163 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer.004_135 > Object_300
+108 tris | mesh 164 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer.004_135 > SM_Printer_Paper.004_133 > Object_302
+960 tris | mesh 165 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer.004_135 > SM_Printer_Wire.004_134 > Object_304
+388 tris | mesh 166 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CPU.004_137 > Object_306
+508 tris | mesh 167 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CPU.004_137 > SM_CPU_PowerButton.004_136 > Object_308
+944 tris | mesh 168 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk.004_140 > Object_310
+1800 tris | mesh 169 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk.004_140 > Object_311
+110 tris | mesh 170 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk.004_140 > SM_Desk_Drawer.004_139 > Object_313
+188 tris | mesh 171 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk.004_140 > SM_Desk_Drawer.004_139 > SM_Drawer_Handle.004_138 > Object_315
+334 tris | mesh 172 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner.004_143 > Object_317
+30 tris | mesh 173 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner.004_143 > Object_318
+484 tris | mesh 174 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner.004_143 > SM_FASTagScanner_Handle.004_142 > Object_320
+188 tris | mesh 175 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner.004_143 > SM_FASTagScanner_Handle.004_142 > SM_FASTagScanner_Button.004_141 > Object_322
+2942 tris | mesh 176 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Keyboard.004_145 > Object_324
+960 tris | mesh 177 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Keyboard.004_145 > SM_Keyboard_Wire.004_144 > Object_326
+640 tris | mesh 178 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Mouse.004_147 > Object_328
+124 tris | mesh 179 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Mouse.004_147 > Object_329
+960 tris | mesh 180 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Mouse.004_147 > SM_Mouse_Wire.004_146 > Object_331
+124 tris | mesh 181 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Dustbin.004_148 > Object_333
+1512 tris | mesh 182 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_HorzBars.004_149 > Object_335
+1080 tris | mesh 183 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_VertBars.004_150 > Object_337
+38 tris | mesh 184 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Wall.001_151 > Object_339
+6 tris | mesh 185 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Wall.001_151 > Object_340
+108 tris | mesh 186 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Roof.001_152 > Object_342
+39 tris | mesh 187 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Glass.001_153 > Object_344
+14 tris | mesh 188 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Glass.001_153 > Object_345
+188 tris | mesh 189 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Door.001_156 > Object_347
+124 tris | mesh 190 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Door.001_156 > SM_Door_Hinge_Bottom.001_154 > Object_349
+124 tris | mesh 191 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Door.001_156 > SM_Door_Hinge_Top.001_155 > Object_351
+376 tris | mesh 192 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Chair.001_157 > Object_353
+1768 tris | mesh 193 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Chair.001_157 > Object_354
+2032 tris | mesh 194 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Chair.001_157 > Object_355
+728 tris | mesh 195 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Monitor.001_159 > Object_357
+28 tris | mesh 196 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Monitor.001_159 > Object_358
+960 tris | mesh 197 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Monitor.001_159 > SM_Monitor_Wire.001_158 > Object_360
+442 tris | mesh 198 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer.001_162 > Object_362
+28 tris | mesh 199 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer.001_162 > Object_363
+108 tris | mesh 200 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer.001_162 > SM_Printer_Paper.001_160 > Object_365
+960 tris | mesh 201 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer.001_162 > SM_Printer_Wire.001_161 > Object_367
+388 tris | mesh 202 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CPU.001_164 > Object_369
+508 tris | mesh 203 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CPU.001_164 > SM_CPU_PowerButton.001_163 > Object_371
+944 tris | mesh 204 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk.001_167 > Object_373
+1800 tris | mesh 205 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk.001_167 > Object_374
+110 tris | mesh 206 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk.001_167 > SM_Desk_Drawer.001_166 > Object_376
+188 tris | mesh 207 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk.001_167 > SM_Desk_Drawer.001_166 > SM_Drawer_Handle.001_165 > Object_378
+334 tris | mesh 208 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner.001_170 > Object_380
+30 tris | mesh 209 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner.001_170 > Object_381
+484 tris | mesh 210 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner.001_170 > SM_FASTagScanner_Handle.001_169 > Object_383
+188 tris | mesh 211 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner.001_170 > SM_FASTagScanner_Handle.001_169 > SM_FASTagScanner_Button.001_168 > Object_385
+2942 tris | mesh 212 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Keyboard.001_172 > Object_387
+960 tris | mesh 213 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Keyboard.001_172 > SM_Keyboard_Wire.001_171 > Object_389
+640 tris | mesh 214 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Mouse.001_174 > Object_391
+124 tris | mesh 215 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Mouse.001_174 > Object_392
+960 tris | mesh 216 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Mouse.001_174 > SM_Mouse_Wire.001_173 > Object_394
+124 tris | mesh 217 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Dustbin.001_175 > Object_396
+1512 tris | mesh 218 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_HorzBars.001_176 > Object_398
+1080 tris | mesh 219 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_VertBars.001_177 > Object_400
+38 tris | mesh 220 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Wall.002_178 > Object_402
+6 tris | mesh 221 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Wall.002_178 > Object_403
+108 tris | mesh 222 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Roof.002_179 > Object_405
+39 tris | mesh 223 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Glass.002_180 > Object_407
+14 tris | mesh 224 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Glass.002_180 > Object_408
+188 tris | mesh 225 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Door.002_183 > Object_410
+124 tris | mesh 226 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Door.002_183 > SM_Door_Hinge_Bottom.002_181 > Object_412
+124 tris | mesh 227 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_Door.002_183 > SM_Door_Hinge_Top.002_182 > Object_414
+376 tris | mesh 228 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Chair.002_184 > Object_416
+1768 tris | mesh 229 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Chair.002_184 > Object_417
+2032 tris | mesh 230 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Chair.002_184 > Object_418
+728 tris | mesh 231 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Monitor.002_186 > Object_420
+28 tris | mesh 232 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Monitor.002_186 > Object_421
+960 tris | mesh 233 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Monitor.002_186 > SM_Monitor_Wire.002_185 > Object_423
+442 tris | mesh 234 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer.002_189 > Object_425
+28 tris | mesh 235 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer.002_189 > Object_426
+108 tris | mesh 236 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer.002_189 > SM_Printer_Paper.002_187 > Object_428
+960 tris | mesh 237 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Printer.002_189 > SM_Printer_Wire.002_188 > Object_430
+388 tris | mesh 238 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CPU.002_191 > Object_432
+508 tris | mesh 239 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CPU.002_191 > SM_CPU_PowerButton.002_190 > Object_434
+944 tris | mesh 240 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk.002_194 > Object_436
+1800 tris | mesh 241 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk.002_194 > Object_437
+110 tris | mesh 242 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk.002_194 > SM_Desk_Drawer.002_193 > Object_439
+188 tris | mesh 243 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Desk.002_194 > SM_Desk_Drawer.002_193 > SM_Drawer_Handle.002_192 > Object_441
+334 tris | mesh 244 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner.002_197 > Object_443
+30 tris | mesh 245 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner.002_197 > Object_444
+484 tris | mesh 246 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner.002_197 > SM_FASTagScanner_Handle.002_196 > Object_446
+188 tris | mesh 247 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagScanner.002_197 > SM_FASTagScanner_Handle.002_196 > SM_FASTagScanner_Button.002_195 > Object_448
+2942 tris | mesh 248 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Keyboard.002_199 > Object_450
+960 tris | mesh 249 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Keyboard.002_199 > SM_Keyboard_Wire.002_198 > Object_452
+640 tris | mesh 250 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Mouse.002_201 > Object_454
+124 tris | mesh 251 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Mouse.002_201 > Object_455
+960 tris | mesh 252 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Mouse.002_201 > SM_Mouse_Wire.002_200 > Object_457
+124 tris | mesh 253 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Dustbin.002_202 > Object_459
+1512 tris | mesh 254 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_HorzBars.002_203 > Object_461
+1080 tris | mesh 255 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Booth_VertBars.002_204 > Object_463
+360 tris | mesh 256 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount_207 > Object_465
+686 tris | mesh 257 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount_207 > SM_CCTV_Body_206 > Object_467
+14 tris | mesh 258 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount_207 > SM_CCTV_Body_206 > Object_468
+960 tris | mesh 259 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount_207 > SM_CCTV_Body_206 > SM_CCTV_Joint_205 > Object_470
+216 tris | mesh 260 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagReader_Mount_209 > Object_472
+336 tris | mesh 261 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagReader_Mount_209 > SM_FASTagReader_Body_208 > Object_474
+28 tris | mesh 262 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagReader_Mount_209 > SM_FASTagReader_Body_208 > Object_475
+380 tris | mesh 263 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Housing_210 > Object_477
+108 tris | mesh 264 | Sketchfab_model > root > GLTF_SceneRootNode > SM_SignalPole_212 > Object_479
+188 tris | mesh 265 | Sketchfab_model > root > GLTF_SceneRootNode > SM_SignalPole_212 > SM_SignalPole_BasePlate_211 > Object_481
+1378 tris | mesh 266 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Red_213 > Object_483
+30 tris | mesh 267 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Red_213 > Object_484
+1378 tris | mesh 268 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Green_214 > Object_486
+30 tris | mesh 269 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Green_214 > Object_487
+360 tris | mesh 270 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.003_217 > Object_489
+686 tris | mesh 271 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.003_217 > SM_CCTV_Body.003_216 > Object_491
+14 tris | mesh 272 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.003_217 > SM_CCTV_Body.003_216 > Object_492
+960 tris | mesh 273 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.003_217 > SM_CCTV_Body.003_216 > SM_CCTV_Joint.003_215 > Object_494
+216 tris | mesh 274 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagReader_Mount.003_219 > Object_496
+336 tris | mesh 275 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagReader_Mount.003_219 > SM_FASTagReader_Body.003_218 > Object_498
+28 tris | mesh 276 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagReader_Mount.003_219 > SM_FASTagReader_Body.003_218 > Object_499
+380 tris | mesh 277 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Housing.003_220 > Object_501
+108 tris | mesh 278 | Sketchfab_model > root > GLTF_SceneRootNode > SM_SignalPole.003_222 > Object_503
+188 tris | mesh 279 | Sketchfab_model > root > GLTF_SceneRootNode > SM_SignalPole.003_222 > SM_SignalPole_BasePlate.003_221 > Object_505
+1378 tris | mesh 280 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Red.003_223 > Object_507
+30 tris | mesh 281 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Red.003_223 > Object_508
+1378 tris | mesh 282 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Green.003_224 > Object_510
+30 tris | mesh 283 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Green.003_224 > Object_511
+360 tris | mesh 284 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.004_227 > Object_513
+686 tris | mesh 285 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.004_227 > SM_CCTV_Body.004_226 > Object_515
+14 tris | mesh 286 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.004_227 > SM_CCTV_Body.004_226 > Object_516
+960 tris | mesh 287 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.004_227 > SM_CCTV_Body.004_226 > SM_CCTV_Joint.004_225 > Object_518
+216 tris | mesh 288 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagReader_Mount.004_229 > Object_520
+336 tris | mesh 289 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagReader_Mount.004_229 > SM_FASTagReader_Body.004_228 > Object_522
+28 tris | mesh 290 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagReader_Mount.004_229 > SM_FASTagReader_Body.004_228 > Object_523
+380 tris | mesh 291 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Housing.004_230 > Object_525
+108 tris | mesh 292 | Sketchfab_model > root > GLTF_SceneRootNode > SM_SignalPole.004_232 > Object_527
+188 tris | mesh 293 | Sketchfab_model > root > GLTF_SceneRootNode > SM_SignalPole.004_232 > SM_SignalPole_BasePlate.004_231 > Object_529
+1378 tris | mesh 294 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Red.004_233 > Object_531
+30 tris | mesh 295 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Red.004_233 > Object_532
+1378 tris | mesh 296 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Green.004_234 > Object_534
+30 tris | mesh 297 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Green.004_234 > Object_535
+360 tris | mesh 298 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.005_237 > Object_537
+686 tris | mesh 299 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.005_237 > SM_CCTV_Body.005_236 > Object_539
+14 tris | mesh 300 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.005_237 > SM_CCTV_Body.005_236 > Object_540
+960 tris | mesh 301 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.005_237 > SM_CCTV_Body.005_236 > SM_CCTV_Joint.005_235 > Object_542
+216 tris | mesh 302 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagReader_Mount.005_239 > Object_544
+336 tris | mesh 303 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagReader_Mount.005_239 > SM_FASTagReader_Body.005_238 > Object_546
+28 tris | mesh 304 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagReader_Mount.005_239 > SM_FASTagReader_Body.005_238 > Object_547
+380 tris | mesh 305 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Housing.005_240 > Object_549
+108 tris | mesh 306 | Sketchfab_model > root > GLTF_SceneRootNode > SM_SignalPole.005_242 > Object_551
+188 tris | mesh 307 | Sketchfab_model > root > GLTF_SceneRootNode > SM_SignalPole.005_242 > SM_SignalPole_BasePlate.005_241 > Object_553
+1378 tris | mesh 308 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Red.005_243 > Object_555
+30 tris | mesh 309 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Red.005_243 > Object_556
+1378 tris | mesh 310 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Green.005_244 > Object_558
+30 tris | mesh 311 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Green.005_244 > Object_559
+360 tris | mesh 312 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.001_247 > Object_561
+686 tris | mesh 313 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.001_247 > SM_CCTV_Body.001_246 > Object_563
+14 tris | mesh 314 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.001_247 > SM_CCTV_Body.001_246 > Object_564
+960 tris | mesh 315 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.001_247 > SM_CCTV_Body.001_246 > SM_CCTV_Joint.001_245 > Object_566
+216 tris | mesh 316 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagReader_Mount.001_249 > Object_568
+336 tris | mesh 317 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagReader_Mount.001_249 > SM_FASTagReader_Body.001_248 > Object_570
+28 tris | mesh 318 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagReader_Mount.001_249 > SM_FASTagReader_Body.001_248 > Object_571
+380 tris | mesh 319 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Housing.001_250 > Object_573
+108 tris | mesh 320 | Sketchfab_model > root > GLTF_SceneRootNode > SM_SignalPole.001_252 > Object_575
+188 tris | mesh 321 | Sketchfab_model > root > GLTF_SceneRootNode > SM_SignalPole.001_252 > SM_SignalPole_BasePlate.001_251 > Object_577
+1378 tris | mesh 322 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Red.001_253 > Object_579
+30 tris | mesh 323 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Red.001_253 > Object_580
+1378 tris | mesh 324 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Green.001_254 > Object_582
+30 tris | mesh 325 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Green.001_254 > Object_583
+360 tris | mesh 326 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.002_257 > Object_585
+686 tris | mesh 327 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.002_257 > SM_CCTV_Body.002_256 > Object_587
+14 tris | mesh 328 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.002_257 > SM_CCTV_Body.002_256 > Object_588
+960 tris | mesh 329 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CCTV_Mount.002_257 > SM_CCTV_Body.002_256 > SM_CCTV_Joint.002_255 > Object_590
+216 tris | mesh 330 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagReader_Mount.002_259 > Object_592
+336 tris | mesh 331 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagReader_Mount.002_259 > SM_FASTagReader_Body.002_258 > Object_594
+28 tris | mesh 332 | Sketchfab_model > root > GLTF_SceneRootNode > SM_FASTagReader_Mount.002_259 > SM_FASTagReader_Body.002_258 > Object_595
+380 tris | mesh 333 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Housing.002_260 > Object_597
+108 tris | mesh 334 | Sketchfab_model > root > GLTF_SceneRootNode > SM_SignalPole.002_262 > Object_599
+188 tris | mesh 335 | Sketchfab_model > root > GLTF_SceneRootNode > SM_SignalPole.002_262 > SM_SignalPole_BasePlate.002_261 > Object_601
+1378 tris | mesh 336 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Red.002_263 > Object_603
+30 tris | mesh 337 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Red.002_263 > Object_604
+1378 tris | mesh 338 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Green.002_264 > Object_606
+30 tris | mesh 339 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TrafficSignal_Green.002_264 > Object_607
+220 tris | mesh 340 | Sketchfab_model > root > GLTF_SceneRootNode > SM_BoomBarrierCabinet_266 > Object_609
+64 tris | mesh 341 | Sketchfab_model > root > GLTF_SceneRootNode > SM_BoomBarrierCabinet_266 > Object_610
+188 tris | mesh 342 | Sketchfab_model > root > GLTF_SceneRootNode > SM_BoomBarrierCabinet_266 > SM_BoomBarrierArm_265 > Object_612
+220 tris | mesh 343 | Sketchfab_model > root > GLTF_SceneRootNode > SM_BoomBarrierCabinet_02_268 > Object_614
+64 tris | mesh 344 | Sketchfab_model > root > GLTF_SceneRootNode > SM_BoomBarrierCabinet_02_268 > Object_615
+188 tris | mesh 345 | Sketchfab_model > root > GLTF_SceneRootNode > SM_BoomBarrierCabinet_02_268 > SM_BoomBarrierArm_02_267 > Object_617
+220 tris | mesh 346 | Sketchfab_model > root > GLTF_SceneRootNode > SM_BoomBarrierCabinet_03_270 > Object_619
+64 tris | mesh 347 | Sketchfab_model > root > GLTF_SceneRootNode > SM_BoomBarrierCabinet_03_270 > Object_620
+188 tris | mesh 348 | Sketchfab_model > root > GLTF_SceneRootNode > SM_BoomBarrierCabinet_03_270 > SM_BoomBarrierArm_03_269 > Object_622
+220 tris | mesh 349 | Sketchfab_model > root > GLTF_SceneRootNode > SM_BoomBarrierCabinet_04_272 > Object_624
+64 tris | mesh 350 | Sketchfab_model > root > GLTF_SceneRootNode > SM_BoomBarrierCabinet_04_272 > Object_625
+188 tris | mesh 351 | Sketchfab_model > root > GLTF_SceneRootNode > SM_BoomBarrierCabinet_04_272 > SM_BoomBarrierArm_04_271 > Object_627
+220 tris | mesh 352 | Sketchfab_model > root > GLTF_SceneRootNode > SM_BoomBarrierCabinet_05_274 > Object_629
+64 tris | mesh 353 | Sketchfab_model > root > GLTF_SceneRootNode > SM_BoomBarrierCabinet_05_274 > Object_630
+188 tris | mesh 354 | Sketchfab_model > root > GLTF_SceneRootNode > SM_BoomBarrierCabinet_05_274 > SM_BoomBarrierArm_05_273 > Object_632
+220 tris | mesh 355 | Sketchfab_model > root > GLTF_SceneRootNode > SM_BoomBarrierCabinet_06_276 > Object_634
+64 tris | mesh 356 | Sketchfab_model > root > GLTF_SceneRootNode > SM_BoomBarrierCabinet_06_276 > Object_635
+188 tris | mesh 357 | Sketchfab_model > root > GLTF_SceneRootNode > SM_BoomBarrierCabinet_06_276 > SM_BoomBarrierArm_06_275 > Object_637
+124 tris | mesh 358 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_277 > Object_639
+22 tris | mesh 359 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_277 > Object_640
+6 tris | mesh 360 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_277 > Object_641
+12 tris | mesh 361 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_277 > Object_642
+124 tris | mesh 362 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_02_278 > Object_644
+22 tris | mesh 363 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_02_278 > Object_645
+6 tris | mesh 364 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_02_278 > Object_646
+12 tris | mesh 365 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_02_278 > Object_647
+124 tris | mesh 366 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_03_279 > Object_649
+22 tris | mesh 367 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_03_279 > Object_650
+6 tris | mesh 368 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_03_279 > Object_651
+12 tris | mesh 369 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_03_279 > Object_652
+124 tris | mesh 370 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_04_280 > Object_654
+22 tris | mesh 371 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_04_280 > Object_655
+6 tris | mesh 372 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_04_280 > Object_656
+12 tris | mesh 373 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_04_280 > Object_657
+124 tris | mesh 374 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_05_281 > Object_659
+22 tris | mesh 375 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_05_281 > Object_660
+6 tris | mesh 376 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_05_281 > Object_661
+12 tris | mesh 377 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_05_281 > Object_662
+124 tris | mesh 378 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_06_282 > Object_664
+22 tris | mesh 379 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_06_282 > Object_665
+6 tris | mesh 380 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_06_282 > Object_666
+12 tris | mesh 381 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_Stop_06_282 > Object_667
+124 tris | mesh 382 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_KeepLeft_283 > Object_669
+94 tris | mesh 383 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_KeepLeft_283 > Object_670
+30 tris | mesh 384 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_KeepLeft_283 > Object_671
+12 tris | mesh 385 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_KeepLeft_283 > Object_672
+124 tris | mesh 386 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_KeepLeft_02_284 > Object_674
+94 tris | mesh 387 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_KeepLeft_02_284 > Object_675
+30 tris | mesh 388 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_KeepLeft_02_284 > Object_676
+12 tris | mesh 389 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_KeepLeft_02_284 > Object_677
+124 tris | mesh 390 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_LeftRight_285 > Object_679
+30 tris | mesh 391 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_LeftRight_285 > Object_680
+94 tris | mesh 392 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_LeftRight_285 > Object_681
+12 tris | mesh 393 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_LeftRight_285 > Object_682
+124 tris | mesh 394 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_LeftRight_02_286 > Object_684
+30 tris | mesh 395 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_LeftRight_02_286 > Object_685
+94 tris | mesh 396 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_LeftRight_02_286 > Object_686
+12 tris | mesh 397 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_LeftRight_02_286 > Object_687
+124 tris | mesh 398 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_LeftRight_03_287 > Object_689
+30 tris | mesh 399 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_LeftRight_03_287 > Object_690
+94 tris | mesh 400 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_LeftRight_03_287 > Object_691
+12 tris | mesh 401 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_LeftRight_03_287 > Object_692
+124 tris | mesh 402 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_LeftRight_04_288 > Object_694
+30 tris | mesh 403 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_LeftRight_04_288 > Object_695
+94 tris | mesh 404 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_LeftRight_04_288 > Object_696
+12 tris | mesh 405 | Sketchfab_model > root > GLTF_SceneRootNode > SM_DirectionSign_LeftRight_04_288 > Object_697
+10 tris | mesh 406 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CanopyTopBoard_Back_289 > Object_699
+2 tris | mesh 407 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CanopyTopBoard_Back_289 > Object_700
+10 tris | mesh 408 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CanopyTopBoard_Front_290 > Object_702
+2 tris | mesh 409 | Sketchfab_model > root > GLTF_SceneRootNode > SM_CanopyTopBoard_Front_290 > Object_703
+376 tris | mesh 410 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Green_Mount_293 > Object_705
+364 tris | mesh 411 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Green_Mount_293 > SM_LED_Green_Housing_292 > Object_707
+10560 tris | mesh 412 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Green_Mount_293 > SM_LED_Green_Housing_292 > SM_LED_Green_Dots_291 > Object_709
+36480 tris | mesh 413 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Green_Mount_293 > SM_LED_Green_Housing_292 > SM_LED_Green_Dots_291 > Object_710
+376 tris | mesh 414 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Green_Mount_02_296 > Object_712
+364 tris | mesh 415 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Green_Mount_02_296 > SM_LED_Green_Housing_02_295 > Object_714
+10560 tris | mesh 416 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Green_Mount_02_296 > SM_LED_Green_Housing_02_295 > SM_LED_Green_Dots_02_294 > Object_716
+36480 tris | mesh 417 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Green_Mount_02_296 > SM_LED_Green_Housing_02_295 > SM_LED_Green_Dots_02_294 > Object_717
+376 tris | mesh 418 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Green_Mount_03_299 > Object_719
+364 tris | mesh 419 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Green_Mount_03_299 > SM_LED_Green_Housing_03_298 > Object_721
+10560 tris | mesh 420 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Green_Mount_03_299 > SM_LED_Green_Housing_03_298 > SM_LED_Green_Dots_03_297 > Object_723
+36480 tris | mesh 421 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Green_Mount_03_299 > SM_LED_Green_Housing_03_298 > SM_LED_Green_Dots_03_297 > Object_724
+376 tris | mesh 422 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Green_Mount_04_302 > Object_726
+364 tris | mesh 423 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Green_Mount_04_302 > SM_LED_Green_Housing_04_301 > Object_728
+10560 tris | mesh 424 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Green_Mount_04_302 > SM_LED_Green_Housing_04_301 > SM_LED_Green_Dots_04_300 > Object_730
+36480 tris | mesh 425 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Green_Mount_04_302 > SM_LED_Green_Housing_04_301 > SM_LED_Green_Dots_04_300 > Object_731
+376 tris | mesh 426 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Red_Mount_305 > Object_733
+364 tris | mesh 427 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Red_Mount_305 > SM_LED_Red_Housing_304 > Object_735
+34560 tris | mesh 428 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Red_Mount_305 > SM_LED_Red_Housing_304 > SM_LED_Red_Dots_303 > Object_737
+12480 tris | mesh 429 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Red_Mount_305 > SM_LED_Red_Housing_304 > SM_LED_Red_Dots_303 > Object_738
+376 tris | mesh 430 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Red_Mount_02_308 > Object_740
+364 tris | mesh 431 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Red_Mount_02_308 > SM_LED_Red_Housing_02_307 > Object_742
+34560 tris | mesh 432 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Red_Mount_02_308 > SM_LED_Red_Housing_02_307 > SM_LED_Red_Dots_02_306 > Object_744
+12480 tris | mesh 433 | Sketchfab_model > root > GLTF_SceneRootNode > SM_LED_Red_Mount_02_308 > SM_LED_Red_Housing_02_307 > SM_LED_Red_Dots_02_306 > Object_745
+12 tris | mesh 434 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Road_Surface_309 > Object_747
+234 tris | mesh 435 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade_310 > Object_749
+146 tris | mesh 436 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade_310 > Object_750
+234 tris | mesh 437 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.001_311 > Object_752
+146 tris | mesh 438 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.001_311 > Object_753
+234 tris | mesh 439 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.002_312 > Object_755
+146 tris | mesh 440 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.002_312 > Object_756
+234 tris | mesh 441 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.003_313 > Object_758
+146 tris | mesh 442 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.003_313 > Object_759
+234 tris | mesh 443 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.004_314 > Object_761
+146 tris | mesh 444 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.004_314 > Object_762
+234 tris | mesh 445 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.005_315 > Object_764
+146 tris | mesh 446 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.005_315 > Object_765
+234 tris | mesh 447 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.006_316 > Object_767
+146 tris | mesh 448 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.006_316 > Object_768
+234 tris | mesh 449 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.007_317 > Object_770
+146 tris | mesh 450 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.007_317 > Object_771
+234 tris | mesh 451 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.008_318 > Object_773
+146 tris | mesh 452 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.008_318 > Object_774
+234 tris | mesh 453 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.009_319 > Object_776
+146 tris | mesh 454 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.009_319 > Object_777
+234 tris | mesh 455 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.010_320 > Object_779
+146 tris | mesh 456 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.010_320 > Object_780
+234 tris | mesh 457 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.011_321 > Object_782
+146 tris | mesh 458 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.011_321 > Object_783
+234 tris | mesh 459 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.013_322 > Object_785
+146 tris | mesh 460 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.013_322 > Object_786
+234 tris | mesh 461 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.014_323 > Object_788
+146 tris | mesh 462 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.014_323 > Object_789
+234 tris | mesh 463 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.015_324 > Object_791
+146 tris | mesh 464 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.015_324 > Object_792
+234 tris | mesh 465 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.012_325 > Object_794
+146 tris | mesh 466 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.012_325 > Object_795
+234 tris | mesh 467 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.016_326 > Object_797
+146 tris | mesh 468 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.016_326 > Object_798
+234 tris | mesh 469 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.017_327 > Object_800
+146 tris | mesh 470 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.017_327 > Object_801
+234 tris | mesh 471 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.018_328 > Object_803
+146 tris | mesh 472 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.018_328 > Object_804
+234 tris | mesh 473 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.019_329 > Object_806
+146 tris | mesh 474 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.019_329 > Object_807
+234 tris | mesh 475 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.020_330 > Object_809
+146 tris | mesh 476 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.020_330 > Object_810
+234 tris | mesh 477 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.021_331 > Object_812
+146 tris | mesh 478 | Sketchfab_model > root > GLTF_SceneRootNode > SM_ConcreteBarricade.021_331 > Object_813
+98 tris | mesh 479 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_334 > Object_815
+10 tris | mesh 480 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_334 > Object_816
+40 tris | mesh 481 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_334 > SM_Bullnose_Back_332 > Object_818
+76 tris | mesh 482 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_334 > SM_Bullnose_Back_332 > Object_819
+40 tris | mesh 483 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_334 > SM_Bullnose_Front_333 > Object_821
+76 tris | mesh 484 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_334 > SM_Bullnose_Front_333 > Object_822
+98 tris | mesh 485 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_02_337 > Object_824
+10 tris | mesh 486 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_02_337 > Object_825
+40 tris | mesh 487 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_02_337 > SM_Bullnose_Back_02_335 > Object_827
+76 tris | mesh 488 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_02_337 > SM_Bullnose_Back_02_335 > Object_828
+40 tris | mesh 489 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_02_337 > SM_Bullnose_Front_02_336 > Object_830
+76 tris | mesh 490 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_02_337 > SM_Bullnose_Front_02_336 > Object_831
+98 tris | mesh 491 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_03_340 > Object_833
+10 tris | mesh 492 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_03_340 > Object_834
+40 tris | mesh 493 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_03_340 > SM_Bullnose_Back_03_338 > Object_836
+76 tris | mesh 494 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_03_340 > SM_Bullnose_Back_03_338 > Object_837
+40 tris | mesh 495 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_03_340 > SM_Bullnose_Front_03_339 > Object_839
+76 tris | mesh 496 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_03_340 > SM_Bullnose_Front_03_339 > Object_840
+98 tris | mesh 497 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_04_343 > Object_842
+10 tris | mesh 498 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_04_343 > Object_843
+40 tris | mesh 499 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_04_343 > SM_Bullnose_Back_04_341 > Object_845
+76 tris | mesh 500 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_04_343 > SM_Bullnose_Back_04_341 > Object_846
+40 tris | mesh 501 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_04_343 > SM_Bullnose_Front_04_342 > Object_848
+76 tris | mesh 502 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_04_343 > SM_Bullnose_Front_04_342 > Object_849
+98 tris | mesh 503 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_05_346 > Object_851
+10 tris | mesh 504 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_05_346 > Object_852
+40 tris | mesh 505 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_05_346 > SM_Bullnose_Back_05_344 > Object_854
+76 tris | mesh 506 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_05_346 > SM_Bullnose_Back_05_344 > Object_855
+40 tris | mesh 507 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_05_346 > SM_Bullnose_Front_05_345 > Object_857
+76 tris | mesh 508 | Sketchfab_model > root > GLTF_SceneRootNode > SM_TollIsland_05_346 > SM_Bullnose_Front_05_345 > Object_858
+50 tris | mesh 509 | Sketchfab_model > root > GLTF_SceneRootNode > road_whitemark_01_347 > Object_860
+50 tris | mesh 510 | Sketchfab_model > root > GLTF_SceneRootNode > road_whitemark_02_348 > Object_862
+50 tris | mesh 511 | Sketchfab_model > root > GLTF_SceneRootNode > road_whitemark_03_349 > Object_864
+50 tris | mesh 512 | Sketchfab_model > root > GLTF_SceneRootNode > road_whitemark_04_350 > Object_866
+50 tris | mesh 513 | Sketchfab_model > root > GLTF_SceneRootNode > road_whitemark_05_351 > Object_868
+124 tris | mesh 514 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Kerb_01_352 > Object_870
+80 tris | mesh 515 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Kerb_01_352 > Object_871
+124 tris | mesh 516 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Kerb_02_353 > Object_873
+80 tris | mesh 517 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Kerb_02_353 > Object_874
+1174 tris | mesh 518 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight_354 > Object_876
+34 tris | mesh 519 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight_354 > Object_877
+1174 tris | mesh 520 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.001_355 > Object_879
+34 tris | mesh 521 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.001_355 > Object_880
+1174 tris | mesh 522 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.002_356 > Object_882
+34 tris | mesh 523 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.002_356 > Object_883
+1174 tris | mesh 524 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.003_357 > Object_885
+34 tris | mesh 525 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.003_357 > Object_886
+1174 tris | mesh 526 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.004_358 > Object_888
+34 tris | mesh 527 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.004_358 > Object_889
+1174 tris | mesh 528 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.005_359 > Object_891
+34 tris | mesh 529 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.005_359 > Object_892
+1174 tris | mesh 530 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.006_360 > Object_894
+34 tris | mesh 531 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.006_360 > Object_895
+1174 tris | mesh 532 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.007_361 > Object_897
+34 tris | mesh 533 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.007_361 > Object_898
+1174 tris | mesh 534 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.008_362 > Object_900
+34 tris | mesh 535 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.008_362 > Object_901
+1174 tris | mesh 536 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.009_363 > Object_903
+34 tris | mesh 537 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.009_363 > Object_904
+1174 tris | mesh 538 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.010_364 > Object_906
+34 tris | mesh 539 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.010_364 > Object_907
+1174 tris | mesh 540 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.011_365 > Object_909
+34 tris | mesh 541 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.011_365 > Object_910
+1174 tris | mesh 542 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.012_366 > Object_912
+34 tris | mesh 543 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.012_366 > Object_913
+1174 tris | mesh 544 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.013_367 > Object_915
+34 tris | mesh 545 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.013_367 > Object_916
+1174 tris | mesh 546 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.014_368 > Object_918
+34 tris | mesh 547 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.014_368 > Object_919
+1174 tris | mesh 548 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.015_369 > Object_921
+34 tris | mesh 549 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.015_369 > Object_922
+1174 tris | mesh 550 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.016_370 > Object_924
+34 tris | mesh 551 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.016_370 > Object_925
+1174 tris | mesh 552 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.017_371 > Object_927
+34 tris | mesh 553 | Sketchfab_model > root > GLTF_SceneRootNode > SM_Canopy_FloodLight.017_371 > Object_928
+===== TOLL MESH INSPECTION =====
+THREE.GLTFLoader: Couldn't load texture blob:nodedata:6429cb45-00cd-4f23-ae24-ce1641af209c
+THREE.GLTFLoader: Couldn't load texture blob:nodedata:f4f3fcbd-b7cd-40f1-b121-ebc859502028
+THREE.GLTFLoader: Couldn't load texture blob:nodedata:978beb74-e3a6-45d9-b250-90935c4913f5
+THREE.GLTFLoader: Couldn't load texture blob:nodedata:c1b99e63-0b67-47bc-840e-fbf027d82381
+THREE.GLTFLoader: Couldn't load texture blob:nodedata:2a23e780-37ed-496d-a698-5ab81f91e6bc
+THREE.GLTFLoader: Couldn't load texture blob:nodedata:072f59ba-ef45-4a7b-bd4c-635e2910a4e1
+THREE.GLTFLoader: Couldn't load texture blob:nodedata:c609704e-ed34-49f3-bdb6-4ac005abbd9d
+THREE.GLTFLoader: Couldn't load texture blob:nodedata:56d21e9a-ef85-4395-9716-a1153d75db2a
+Meshes: 554 Triangles: 495209
+36480 triangles | Object_710
+36480 triangles | Object_717
+36480 triangles | Object_724
+36480 triangles | Object_731
+34560 triangles | Object_737
+34560 triangles | Object_744
+12480 triangles | Object_738
+12480 triangles | Object_745
+10560 triangles | Object_709
+10560 triangles | Object_716
+10560 triangles | Object_723
+10560 triangles | Object_730
+2942 triangles | Object_198
+2942 triangles | Object_261
+2942 triangles | Object_324
+2942 triangles | Object_387
+2942 triangles | Object_450
+2032 triangles | Object_166
+2032 triangles | Object_229
+2032 triangles | Object_292
+2032 triangles | Object_355
+2032 triangles | Object_418
+1800 triangles | Object_185
+1800 triangles | Object_248
+1800 triangles | Object_311
+1800 triangles | Object_374
+1800 triangles | Object_437
+1768 triangles | Object_165
+1768 triangles | Object_228
+1768 triangles | Object_291
+1768 triangles | Object_354
+1768 triangles | Object_417
+1620 triangles | Object_4
+1620 triangles | Object_6
+1620 triangles | Object_8
+1620 triangles | Object_10
+1620 triangles | Object_12
+1620 triangles | Object_14
+1620 triangles | Object_16
+1512 triangles | Object_209
+1512 triangles | Object_272
+1512 triangles | Object_335
+1512 triangles | Object_398
+1512 triangles | Object_461
+1378 triangles | Object_483
+1378 triangles | Object_486
+1378 triangles | Object_507
+1378 triangles | Object_510
+1378 triangles | Object_531
+1378 triangles | Object_534
+1378 triangles | Object_555
+1378 triangles | Object_558
+1378 triangles | Object_579
+1378 triangles | Object_582
+1378 triangles | Object_603
+1378 triangles | Object_606
+1174 triangles | Object_876
+1174 triangles | Object_879
+1174 triangles | Object_882
+1174 triangles | Object_885
+1174 triangles | Object_888
+1174 triangles | Object_891
+1174 triangles | Object_894
+1174 triangles | Object_897
+1174 triangles | Object_900
+1174 triangles | Object_903
+1174 triangles | Object_906
+1174 triangles | Object_909
+1174 triangles | Object_912
+1174 triangles | Object_915
+1174 triangles | Object_918
+1174 triangles | Object_921
+1174 triangles | Object_924
+1174 triangles | Object_927
+1080 triangles | Object_211
+1080 triangles | Object_274
+1080 triangles | Object_337
+1080 triangles | Object_400
+1080 triangles | Object_463
+960 triangles | Object_171
+960 triangles | Object_178
+960 triangles | Object_200
+960 triangles | Object_205
+960 triangles | Object_234
+960 triangles | Object_241
+960 triangles | Object_263
+960 triangles | Object_268
+960 triangles | Object_297
+960 triangles | Object_304
+960 triangles | Object_326
+960 triangles | Object_331
+960 triangles | Object_360
+960 triangles | Object_367
+960 triangles | Object_389
+960 triangles | Object_394
+960 triangles | Object_423
+960 triangles | Object_430
+960 triangles | Object_452
+960 triangles | Object_457
+960 triangles | Object_470
+===== CONTROLLER CONFIG =====
+5:import { playerController } from 'three-player-controller'
+29:const renderer = new THREE.WebGLRenderer({
+30:  antialias: true,
+33:renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+34:renderer.outputColorSpace = THREE.SRGBColorSpace
+35:renderer.toneMapping = THREE.ACESFilmicToneMapping
+36:renderer.toneMappingExposure = 1.15
+37:document.querySelector('#viewer').appendChild(renderer.domElement)
+39:const controls = new OrbitControls(camera, renderer.domElement)
+53:let spawnPosition = null
+106:      const groundY = -size.y * 0.9 - Math.max(maxDim * 0.002, 0.03)
+117:      ground.position.y = groundY
+126:      spawnPosition = new THREE.Vector3(
+128:        groundY + 1.5,
+139:      player = new playerController()
+164:        initPos: spawnPosition,
+167:        colliders: [
+202:      spawnPosition.y = groundY + player.getCapsuleGroundHeight()
+203:      player.reset(spawnPosition.clone())
+244:  renderer.setSize(viewer.clientWidth, viewer.clientHeight)
+251:  if (playerReady && spawnPosition) {
+252:    player.reset(spawnPosition.clone())
+260:    player.update()
+265:  renderer.render(scene, camera)
+===== CONTROLLER PACKAGE METHODS =====
+grep: Unmatched ( or \(
+===== DEVICE MEMORY =====
+               total        used        free      shared  buff/cache   available
+Mem:           7.4Gi       4.1Gi       280Mi        17Mi       2.9Gi       3.3Gi
+Swap:          4.0Gi       2.6Gi       1.4Gi

@@ -1,0 +1,19 @@
+{
+  "name": "indian_highway_toll_plaza__3d_environment",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^8.4.5"
+  },
+  "dependencies": {
+    "three": "^0.188.0",
+    "three-mesh-bvh": "^0.10.1",
+    "three-player-controller": "^0.6.3"
+  }
+}
