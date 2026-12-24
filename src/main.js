@@ -36,7 +36,7 @@ const renderer = new THREE.WebGLRenderer({
 })
 renderer.setPixelRatio(Math.min(
   window.devicePixelRatio || 1,
-  isMobile ? 0.85 : 1.0
+  isMobile ? 1.0 : 1.0
 ))
 renderer.outputColorSpace = THREE.SRGBColorSpace
 renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -246,8 +246,8 @@ loader.load(
           }
         ],
 
-        minCamDistance: 250,
-        maxCamDistance: 900,
+        minCamDistance: 170,
+        maxCamDistance: 650,
         camLookAtHeightRatio: 0.75,
         enableZoom: true,
         enableSpringCamera: true,
